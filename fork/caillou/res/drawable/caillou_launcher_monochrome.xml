@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Caillou (unofficial build): original cairn mark, three stacked stones. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#F2EDE4" android:pathData="M34,68 a20,9 0 1,0 40,0 a20,9 0 1,0 -40,0 Z M40,50 a14,7 0 1,0 28,0 a14,7 0 1,0 -28,0 Z M45,36 a9,5.5 0 1,0 18,0 a9,5.5 0 1,0 -18,0 Z"/>
+</vector>

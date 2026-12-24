@@ -1,3 +1,53 @@
+# Caillou for Pebble (unofficial build)
+
+> [!WARNING]
+> **This is an unofficial build. It is not affiliated with, endorsed by or supported by Core Devices or Pebble in any manner.**
+> It exists only so that we can install our own CI-built, verifiable Android APK of the open-source Pebble app
+> without Google Play. For the official app, use [Google Play](https://play.google.com/store/apps/details?id=coredevices.coreapp)
+> and send bug reports there, not to Core Devices.
+>
+> As Core Devices asks of third-party builds (see [Naming your project](#naming-your-project),
+> [#42](https://github.com/coredevices/mobileapp/issues/42) and [#49](https://github.com/coredevices/mobileapp/issues/49)),
+> it is published under another name, **Caillou**, with its own application id (`io.github.marclawclaw.caillou`) and icon.
+> [`fork/caillou/apply.sh`](fork/caillou/apply.sh) makes exactly those changes to an upstream release tag; nothing else is modified.
+> This fork only adds that kit, a CI workflow ([`.github/workflows/obtainium-apk.yml`](.github/workflows/obtainium-apk.yml)) and this section.
+
+## Install Caillou via Obtainium
+
+[<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="60">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/marclawclaw/caillou)
+
+Tap the badge on your Android phone with [Obtainium](https://github.com/ImranR98/Obtainium) installed, or add
+`https://github.com/marclawclaw/caillou` as a GitHub source by hand. Obtainium then tracks this fork's
+[releases](https://github.com/marclawclaw/caillou/releases): each one is an APK (ARM, 32 and 64 bit, as upstream ships)
+built by GitHub Actions from an upstream version tag, signed with this fork's key, with a build-provenance attestation.
+Each release also carries the GPL-3.0 licence and the exact source tree it was built from.
+
+**Verify the signing certificate** with [AppVerifier](https://github.com/soupslurpr/AppVerifier): copy the block below,
+then open the app in AppVerifier (or share the APK to it) and it compares the installed app against it.
+
+```
+io.github.marclawclaw.caillou
+D9:21:0B:43:CC:4E:BF:AB:1B:53:61:C2:82:E8:E3:3A:F4:8C:B7:AA:D0:10:BC:61:93:BA:EA:EA:19:E0:CC:9A
+```
+
+**Verify the build provenance** (proves the APK was produced by this repository's workflow, and from which upstream commit):
+
+```sh
+gh attestation verify caillou-<version>.apk --repo marclawclaw/caillou
+```
+
+Things to know:
+
+- **Install either Caillou or the official app, not both.** Caillou keeps the PebbleKit provider names that companion
+  apps look up, so Android refuses to install it next to the official app. Uninstall the official app first (and pair
+  your watch again).
+- Built without Core Devices' service keys (as their README describes for builds from source): signing in (Google, Apple,
+  GitHub), in-app bug reports, cloud transcription and Memfault crash reports don't work. Watch pairing, notifications,
+  sideloading and the other core features do. Features that depend on a Pebble account may not work.
+- Releases trail upstream: a daily job checks for a new upstream version tag and builds it.
+
+---
+
 # Pebble Mobile app
 
 Welcome to the official source code for the Pebble mobile app. Download the app from the [iOS Appstore](https://apps.apple.com/us/app/pebble-core/id6743771967) or [Google Play](https://play.google.com/store/apps/details?id=coredevices.coreapp&hl=en_US). The app is entirely open source. 
