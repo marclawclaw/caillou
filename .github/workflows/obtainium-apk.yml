@@ -162,7 +162,9 @@ jobs:
           trap 'rm -f keystore.jks' EXIT
           printf '%s' "$KS_B64" | base64 -d > keystore.jks
           cp androidApp/src/google-services-dummy.json androidApp/src/google-services.json
-          ./gradlew :androidApp:assembleRelease --no-daemon -s
+          # Upstream's release build uploads R8 mappings to Crashlytics; we
+          # have no Firebase project, and don't send our build anywhere.
+          ./gradlew :androidApp:assembleRelease -x :androidApp:uploadCrashlyticsMappingFileRelease --no-daemon -s
           built=$(find androidApp/build/outputs/apk/release -name '*.apk' | head -n 1)
           [ -f "$built" ]
           cp "$built" "$OUT/$APK"
