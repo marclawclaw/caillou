@@ -38,8 +38,8 @@ gh attestation verify caillou-<version>.apk --repo marclawclaw/caillou
 
 Things to know:
 
-- **Install either Caillou or the official app, not both.** Caillou keeps the PebbleKit provider names that companion
-  apps look up, so Android refuses to install it next to the official app. Uninstall the official app first (and pair
+- **Install either Caillou or the official app, not both.** Caillou keeps the PebbleKit Classic provider name that
+  older companion apps look up, so Android refuses to install it next to the official app. Uninstall the official app first (and pair
   your watch again).
 - Built without Core Devices' service keys (as their README describes for builds from source): signing in (Google, Apple,
   GitHub), in-app bug reports, cloud transcription and Memfault crash reports don't work. Watch pairing, notifications,

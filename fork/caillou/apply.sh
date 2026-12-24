@@ -42,6 +42,20 @@ node -e 'JSON.parse(require("fs").readFileSync(process.argv[1]))' "$SRC/androidA
 replace libpebble3/src/androidMain/kotlin/io/rebble/libpebblecommon/notification/NotificationHandler.kt \
   "packageName == \"\Q$OLD_ID\E\" &&" "packageName == \"$NEW_ID\" &&"
 
+# 3b. PebbleKit 2's provider authority is "<application id>.pebblekit"
+#     (io.rebble.pebblekit2 builds it from the package name; companion apps
+#     look it up that way), so it must follow the new id or the app crashes
+#     on its first notifyChange.
+replace pebble/src/androidMain/AndroidManifest.xml \
+  "android:authorities=\"\Q$OLD_ID\E.pebblekit\"" "android:authorities=\"$NEW_ID.pebblekit\""
+
+# 3c. Tasker setup help names the package to filter on (all locales).
+for f in "$SRC"/experimental/src/commonMain/composeResources/values*/strings.xml; do
+  if grep -q "settings_integration_tasker_step3" "$f"; then
+    replace "${f#"$SRC"/}" "(%rs_package_name = )\Q$OLD_ID\E" "\${1}$NEW_ID"
+  fi
+done
+
 # 4. Launcher label.
 replace androidApp/src/main/res/values/strings.xml \
   '<string name="app_name" translatable="false">Pebble</string>' \
@@ -53,8 +67,7 @@ res="$SRC/util/src/androidMain/res"
 rm -f "$res"/mipmap-*/ic_launcher_foreground.webp "$SRC/util/src/androidMain/ic_launcher-playstore.png"
 cp -R "$KIT/res/." "$res/"
 
-# The content-provider authorities (coredevices.coreapp.pebblekit and
-# com.getpebble.android.provider.basalt) are left as they are: companion apps
-# look them up by name. So Caillou and the official app can't be installed
-# side by side.
+# The PebbleKit Classic provider authority (com.getpebble.android.provider.basalt)
+# is left as it is: classic companion apps look it up by that fixed name. So
+# Caillou and the official app can't be installed side by side.
 echo "apply.sh: rebranded $SRC as $NAME ($NEW_ID)"
