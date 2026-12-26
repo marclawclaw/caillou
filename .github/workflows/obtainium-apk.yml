@@ -5,8 +5,10 @@
 #
 # The source is upstream at a release tag, rebranded by fork/caillou/apply.sh
 # as Core Devices asks of third-party builds (other name, application id and
-# icon); nothing else is changed. GPL-3.0: every release carries the licence
-# and the exact source tree it was built from.
+# icon), plus our own changes in fork/caillou/patches. Releases are named after
+# the upstream tag and our iteration: 2.2.0.5-1, 2.2.0.5-2, ...
+# GPL-3.0: every release carries the licence and the exact source tree it was
+# built from.
 #
 # Secrets (environment "release"):
 #   ANDROID_KEYSTORE_B64      base64 of the PKCS12 keystore
@@ -19,6 +21,7 @@ name: Obtainium APK
 on:
   schedule:
     # Daily: build the newest upstream version tag if it has no release here yet.
+    # Run by hand, it builds the next iteration of a tag.
     - cron: '23 7 * * *'
   workflow_dispatch:
     inputs:
@@ -41,6 +44,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.pick.outputs.tag }}
+      iteration: ${{ steps.pick.outputs.iteration }}
       build: ${{ steps.pick.outputs.build }}
     steps:
       - name: Pick tag
@@ -62,13 +66,22 @@ jobs:
           [ -n "$tag" ]
           echo "upstream tag $tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "release $tag already exists: nothing to do"
+          # Our releases of this tag: "$tag" (before iterations) or "$tag-N".
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+          ours=$(printf '%s\n' "$releases" \
+            | awk -v t="$tag" '$0 == t { print 0 } index($0, t "-") == 1 { print substr($0, length(t) + 2) }' \
+            | grep -E '^[0-9]+$' | sort -n || true)
+          if [ -n "$ours" ] && [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            echo "$tag is already released: nothing to do"
             echo "build=false" >> "$GITHUB_OUTPUT"
-            [ -z "$REQUESTED" ] || { echo "::error::release $tag already exists"; exit 1; }
-          else
-            echo "build=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          last=$(tail -n 1 <<<"$ours")
+          iteration=$(( ${last:-0} + 1 ))
+          [ "$iteration" -le 9 ] || { echo "::error::no iteration left for $tag (at most 9)"; exit 1; }
+          echo "building $tag-$iteration"
+          echo "iteration=$iteration" >> "$GITHUB_OUTPUT"
+          echo "build=true" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build, sign, attest, release
@@ -87,6 +100,8 @@ jobs:
       OUT: ${{ github.workspace }}/out
       BUILD_TOOLS: 36.0.0
       TAG: ${{ needs.resolve.outputs.tag }}
+      ITERATION: ${{ needs.resolve.outputs.iteration }}
+      VERSION: ${{ needs.resolve.outputs.tag }}-${{ needs.resolve.outputs.iteration }}
     steps:
       - name: Free disk space
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
@@ -116,8 +131,8 @@ jobs:
           described=$(git describe --tags --abbrev=0 HEAD)
           [ "$described" = "$TAG" ] || { echo "::error::git describe says $described, not $TAG"; exit 1; }
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          echo "apk=caillou-$TAG.apk" >> "$GITHUB_OUTPUT"
-          echo "srcball=caillou-$TAG-source.tar.gz" >> "$GITHUB_OUTPUT"
+          echo "apk=caillou-$VERSION.apk" >> "$GITHUB_OUTPUT"
+          echo "srcball=caillou-$VERSION-source.tar.gz" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -129,8 +144,8 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;$BUILD_TOOLS" >/dev/null
           echo "$ANDROID_HOME/build-tools/$BUILD_TOOLS" >> "$GITHUB_PATH"
 
-      - name: Rebrand as Caillou (Core Devices asks third-party builds to)
-        run: bash fork/fork/caillou/apply.sh "$SRC"
+      - name: Rebrand as Caillou (Core Devices asks third-party builds to) and patch
+        run: bash fork/fork/caillou/apply.sh "$SRC" "$ITERATION"
 
       - name: Source tarball (GPL-3.0 corresponding source)
         working-directory: src
@@ -139,8 +154,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$OUT"
-          # The exact tree that gets built: upstream tag plus the rebrand.
-          tar --exclude=.git -czf "$OUT/$SRCBALL" --transform "s#^\.#caillou-$TAG#" .
+          # The exact tree that gets built: upstream tag plus the rebrand and patches.
+          tar --exclude=.git -czf "$OUT/$SRCBALL" --transform "s#^\.#caillou-$VERSION#" .
 
       - name: Build and sign release APK
         working-directory: src
@@ -211,10 +226,10 @@ jobs:
           Pebble app, use Google Play. Licensed under GPL-3.0 (LICENSE attached); \`$SRCBALL\` is the
           exact source this APK was built from.
 
-          Caillou $TAG: the Pebble mobile app built from upstream tag
+          Caillou $VERSION: the Pebble mobile app built from upstream tag
           [coredevices/mobileapp@${UPSTREAM_SHA:0:9}](https://github.com/coredevices/mobileapp/commit/$UPSTREAM_SHA),
           renamed by [fork/caillou/apply.sh]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/fork/caillou/apply.sh)
-          (name, application id, icon), by [this workflow run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID).
+          (name, application id, icon) with [our changes]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$GITHUB_SHA/fork/caillou/patches), by [this workflow run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID).
 
           | | |
           |---|---|
@@ -223,6 +238,6 @@ jobs:
 
           Verify provenance: \`gh attestation verify $APK --repo $GITHUB_REPOSITORY\`
           EOF
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Caillou $TAG (unofficial)" --notes-file "$RUNNER_TEMP/notes.md" \
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Caillou $VERSION (unofficial)" --notes-file "$RUNNER_TEMP/notes.md" \
             "$OUT/$APK" "$OUT/$APK.sha256" "$OUT/$SRCBALL" "$OUT/LICENSE"

@@ -9,7 +9,7 @@
 > As Core Devices asks of third-party builds (see [Naming your project](#naming-your-project),
 > [#42](https://github.com/coredevices/mobileapp/issues/42) and [#49](https://github.com/coredevices/mobileapp/issues/49)),
 > it is published under another name, **Caillou**, with its own application id (`io.github.marclawclaw.caillou`) and icon.
-> [`fork/caillou/apply.sh`](fork/caillou/apply.sh) makes exactly those changes to an upstream release tag; nothing else is modified.
+> [`fork/caillou/apply.sh`](fork/caillou/apply.sh) makes those changes to an upstream release tag and applies [our own changes](#changes-from-the-official-app).
 > This fork only adds that kit, a CI workflow ([`.github/workflows/obtainium-apk.yml`](.github/workflows/obtainium-apk.yml)) and this section.
 
 ## Install Caillou via Obtainium
@@ -45,6 +45,13 @@ Things to know:
   GitHub), in-app bug reports, cloud transcription and Memfault crash reports don't work. Watch pairing, notifications,
   sideloading and the other core features do. Features that depend on a Pebble account may not work.
 - Releases trail upstream: a daily job checks for a new upstream version tag and builds it.
+
+### Changes from the official app
+
+- **Music controls for other profiles:** the watch's Music app also shows and controls players in a work profile
+  ([patch](fork/caillou/patches/work-profile-music.patch)). Caillou needs notification access, and the work profile must allow it.
+
+Versions follow the official app, with our iteration at the end: `2.2.0.5-1` is our first build of `2.2.0.5` in this scheme.
 
 ---
 

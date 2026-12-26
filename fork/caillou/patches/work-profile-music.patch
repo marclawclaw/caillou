@@ -1,0 +1,97 @@
+diff --git a/libpebble3/src/androidMain/kotlin/io/rebble/libpebblecommon/music/AndroidSystemMusicControl.kt b/libpebble3/src/androidMain/kotlin/io/rebble/libpebblecommon/music/AndroidSystemMusicControl.kt
+index 193571b2..5f958c65 100644
+--- a/libpebble3/src/androidMain/kotlin/io/rebble/libpebblecommon/music/AndroidSystemMusicControl.kt
++++ b/libpebble3/src/androidMain/kotlin/io/rebble/libpebblecommon/music/AndroidSystemMusicControl.kt
+@@ -1,16 +1,20 @@
+ package io.rebble.libpebblecommon.io.rebble.libpebblecommon.music
+ 
++import android.app.Notification
+ import android.content.Context
+ import android.graphics.Bitmap
+ import android.graphics.BitmapFactory
+ import android.media.AudioManager
+ import android.media.MediaMetadata
+ import android.media.session.MediaController
++import android.media.session.MediaSession
+ import android.media.session.MediaSessionManager
+ import android.media.session.PlaybackState
++import android.os.Process
+ import android.os.SystemClock
+ import android.view.KeyEvent
+ import androidx.core.net.toUri
++import androidx.core.os.BundleCompat
+ import co.touchlab.kermit.Logger
+ import io.rebble.libpebblecommon.WatchConfig
+ import io.rebble.libpebblecommon.WatchConfigFlow
+@@ -21,6 +25,7 @@ import io.rebble.libpebblecommon.database.dao.NotificationAppRealDao
+ import io.rebble.libpebblecommon.di.LibPebbleCoroutineScope
+ import io.rebble.libpebblecommon.imaging.EncodedImage
+ import io.rebble.libpebblecommon.imaging.encodeForWatch
++import io.rebble.libpebblecommon.io.rebble.libpebblecommon.notification.AndroidPebbleNotificationListenerConnection
+ import io.rebble.libpebblecommon.io.rebble.libpebblecommon.notification.NotificationHandler
+ import io.rebble.libpebblecommon.music.PlaybackStatus
+ import io.rebble.libpebblecommon.music.PlayerInfo
+@@ -38,11 +43,14 @@ import kotlinx.coroutines.flow.SharingStarted
+ import kotlinx.coroutines.flow.StateFlow
+ import kotlinx.coroutines.flow.callbackFlow
+ import kotlinx.coroutines.flow.combine
++import kotlinx.coroutines.flow.distinctUntilChanged
+ import kotlinx.coroutines.flow.first
+ import kotlinx.coroutines.flow.flatMapLatest
+ import kotlinx.coroutines.flow.flowOf
+ import kotlinx.coroutines.flow.flowOn
++import kotlinx.coroutines.flow.map
+ import kotlinx.coroutines.flow.onEach
++import kotlinx.coroutines.flow.onStart
+ import kotlinx.coroutines.flow.runningFold
+ import kotlinx.coroutines.flow.stateIn
+ import kotlinx.coroutines.withContext
+@@ -143,6 +151,7 @@ internal class AndroidSystemMusicControl(
+     private val clock: Clock,
+     private val notificationAppRealDao: NotificationAppRealDao,
+     private val notificationHandler: NotificationHandler,
++    private val notificationListenerConnection: AndroidPebbleNotificationListenerConnection,
+     private val watchConfigFlow: WatchConfigFlow,
+ ) : SystemMusicControl {
+     private val logger = Logger.withTag("AndroidSystemMusicControl")
+@@ -203,6 +212,31 @@ internal class AndroidSystemMusicControl(
+         logger.d { "Active media sessions changed: ${it.size}" }
+     }
+ 
++    /**
++     * Players in other profiles (e.g. a work profile). Android leaves them out of
++     * [MediaSessionManager.getActiveSessions], but does deliver their media notifications to us,
++     * and those carry the session.
++     */
++    private val otherProfileSessions: Flow<List<MediaController>> =
++        notificationListenerConnection.shadeChanged
++            .onStart { emit(Unit) }
++            .map {
++                notificationListenerConnection.activeNotifications().orEmpty()
++                    .filter { it.user != Process.myUserHandle() }
++                    .mapNotNull {
++                        BundleCompat.getParcelable(
++                            it.notification.extras,
++                            Notification.EXTRA_MEDIA_SESSION,
++                            MediaSession.Token::class.java,
++                        )
++                    }
++                    .distinct()
++            }
++            .distinctUntilChanged()
++            .map { tokens -> tokens.map { MediaController(context, it) } }
++            .flowOn(Dispatchers.Default)
++            .onEach { logger.d { "Media sessions in other profiles changed: ${it.size}" } }
++
+     private suspend fun getNameForPackage(packageName: String): String {
+         return appNameForPackage[packageName]
+             ?: notificationAppRealDao.getEntry(packageName)?.name?.also {
+@@ -211,7 +245,7 @@ internal class AndroidSystemMusicControl(
+     }
+ 
+     private val allSessionsStateFlow: StateFlow<List<PlaybackStatusWithControls>> =
+-        activeSessions.flatMapLatest { sessions ->
++        combine(activeSessions, otherProfileSessions) { own, other -> own + other }.flatMapLatest { sessions ->
+             if (sessions.isEmpty()) {
+                 return@flatMapLatest flowOf(emptyList())
+             }
