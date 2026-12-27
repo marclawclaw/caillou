@@ -29,6 +29,10 @@ on:
         description: 'coredevices/mobileapp tag to build (e.g. 2.2.0.5). Empty: newest version tag'
         required: false
         default: ''
+      prerelease:
+        description: 'Publish as a pre-release, to try it before everyone gets it'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -218,6 +222,7 @@ jobs:
           APK: ${{ steps.meta.outputs.apk }}
           SRCBALL: ${{ steps.meta.outputs.srcball }}
           CERT: ${{ steps.verify.outputs.cert }}
+          PRERELEASE: ${{ inputs.prerelease || false }}
         run: |
           set -euo pipefail
           sum=$(cut -d' ' -f1 "$OUT/$APK.sha256")
@@ -239,5 +244,6 @@ jobs:
           Verify provenance: \`gh attestation verify $APK --repo $GITHUB_REPOSITORY\`
           EOF
           gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease="$PRERELEASE" \
             --title "Caillou $VERSION (unofficial)" --notes-file "$RUNNER_TEMP/notes.md" \
             "$OUT/$APK" "$OUT/$APK.sha256" "$OUT/$SRCBALL" "$OUT/LICENSE"
