@@ -50,6 +50,8 @@ Things to know:
 
 - **Music controls for other profiles:** the watch's Music app also shows and controls players in a work profile
   ([patch](fork/caillou/patches/work-profile-music.patch)). Caillou needs notification access, and the work profile must allow it.
+  If you gave Caillou notification access before `2.2.0.5-2`, also turn on **Silent** for it in Android's settings, under
+  **Notification read, reply & control**: players usually post silent notifications. Those from other apps still aren't sent to your watch.
 
 Versions follow the official app, with our iteration at the end: `2.2.0.5-1` is our first build of `2.2.0.5` in this scheme.
 
