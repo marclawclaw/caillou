@@ -41,19 +41,42 @@ Things to know:
 - **Install either Caillou or the official app, not both.** Caillou keeps the PebbleKit Classic provider name that
   older companion apps look up, so Android refuses to install it next to the official app. Uninstall the official app first (and pair
   your watch again).
-- Built without Core Devices' service keys (as their README describes for builds from source): signing in (Google, Apple,
-  GitHub), in-app bug reports, cloud transcription and Memfault crash reports don't work. Watch pairing, notifications,
-  sideloading and the other core features do. Features that depend on a Pebble account may not work.
 - Releases trail upstream: a daily job checks for a new upstream version tag and builds it.
 
 ### Changes from the official app
 
-- **Music controls for other profiles:** the watch's Music app also shows and controls players in a work profile
-  ([patch](fork/caillou/patches/work-profile-music.patch)). Caillou needs notification access, and the work profile must allow it.
-  If you gave Caillou notification access before `2.2.0.5-2`, also turn on **Silent** for it in Android's settings, under
-  **Notification read, reply & control**: players usually post silent notifications. Those from other apps still aren't sent to your watch.
+Caillou is the official app's source at a release tag, with only the differences below. The code we change is all in
+[`fork/caillou`](fork/caillou): [`apply.sh`](fork/caillou/apply.sh) and the [patches](fork/caillou/patches).
 
-Versions follow the official app, with our iteration at the end: `2.2.0.5-1` is our first build of `2.2.0.5` in this scheme.
+**What works differently**
+
+| | Official app | Caillou |
+|---|---|---|
+| Music from another profile, such as a work profile | Not shown on the watch | The watch's Music app shows and controls it ([patch](fork/caillou/patches/work-profile-music.patch)) |
+| Notifications that Android lists as "Silent" | Doesn't ask Android for them; sends them to the watch if you allow them | Asks for them, because that is how it finds those players, but doesn't send them to the watch (Android 12 and later) |
+
+For music from a work profile, Caillou needs notification access, and the work profile must allow it. If you gave Caillou
+notification access before `2.2.0.5-2`, also turn on **Silent** for it in Android's settings, under
+**Notification read, reply & control**, and leave it on: without it, Music stays blank for those players.
+
+**What is missing,** because we don't have Core Devices' service keys (their README describes the same for any build from source)
+
+- Signing in with Google, Apple or GitHub, and whatever needs a Pebble account.
+- Bug reports from inside the app.
+- Transcription by online services.
+- Usage statistics and crash reports to Core Devices: nothing is set up to receive them.
+
+Pairing, notifications, sideloading and the other core features work.
+
+**What identifies the app**
+
+| | Official app | Caillou |
+|---|---|---|
+| Name and icon | Pebble | Caillou, with its own icon |
+| Application id | `coredevices.coreapp` | `io.github.marclawclaw.caillou` |
+| Signed by | Core Devices | This fork ([certificate](#install-caillou-via-obtainium)) |
+| Version | `2.2.0.5` | `2.2.0.5-1`, `2.2.0.5-2`, ...: the official version, then our build of it |
+| Where to get it | Google Play, App Store | This page, Android only |
 
 ---
 
