@@ -33,9 +33,14 @@ replace() {
 
 [[ "$ITERATION" =~ ^[1-9]$ ]] || die "iteration must be 1-9, not '$ITERATION'"
 
-# 0. Our own changes to the app.
+# 0. Our own changes to the app, and fixes from upstream.
 for p in "$KIT"/patches/*.patch; do
   [ -f "$p" ] || continue
+  # Some are fixes taken from upstream ahead of their release: skip those that are in it by now.
+  if git -C "$SRC" apply --reverse --check "$p" 2>/dev/null; then
+    echo "apply.sh: skipped $(basename "$p"), upstream has it (delete it)"
+    continue
+  fi
   git -C "$SRC" apply "$p" || die "$(basename "$p") doesn't apply"
   echo "apply.sh: applied $(basename "$p")"
 done

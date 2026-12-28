@@ -54,6 +54,7 @@ Caillou is the official app's source at a release tag, with only the differences
 |---|---|---|
 | Music from another profile, such as a work profile | Not shown on the watch | The watch's Music app shows and controls it ([patch](fork/caillou/patches/work-profile-music.patch)) |
 | Notifications that Android lists as "Silent" | Doesn't ask Android for them; sends them to the watch if you allow them | Asks for them, because that is how it finds those players, but doesn't send them to the watch (Android 12 and later) |
+| Calendar events you declined, in watchfaces and watch apps that use the Calendar plugin | Included, and nothing tells the watchface | Left out, as in the timeline, unless you turn on *Declined Events* in the settings ([upstream's own fix](https://github.com/coredevices/mobileapp/commit/1d29b9da), not in `2.2.0.5`; in Caillou since `2.2.0.5-3`) |
 
 For music from a work profile, Caillou needs notification access, and the work profile must allow it. If you gave Caillou
 notification access before `2.2.0.5-2`, also turn on **Silent** for it in Android's settings, under

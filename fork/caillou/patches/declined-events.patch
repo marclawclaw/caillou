@@ -1,0 +1,108 @@
+From 1d29b9da00041b70ce474bed9d406a60a546fafb Mon Sep 17 00:00:00 2001
+From: Steve Penna <steve@penna.org.uk>
+Date: Tue, 22 Dec 2026 11:25:03 +0000
+Subject: [PATCH] Respect "show declined events" calendar setting for calendar
+ plugin
+
+Fixes https://github.com/coredevices/mobileapp/issues/575
+---
+ .../libpebblecommon/calendar/CalendarEvent.kt |  4 ++++
+ .../calendar/PhoneCalendarSyncer.kt           |  6 +-----
+ .../libpebblecommon/plugin/CalendarPlugin.kt  | 20 ++++++++++++++++---
+ 3 files changed, 22 insertions(+), 8 deletions(-)
+
+diff --git a/libpebble3/src/commonMain/kotlin/io/rebble/libpebblecommon/calendar/CalendarEvent.kt b/libpebble3/src/commonMain/kotlin/io/rebble/libpebblecommon/calendar/CalendarEvent.kt
+index 18ad99d7..e9154563 100644
+--- a/libpebble3/src/commonMain/kotlin/io/rebble/libpebblecommon/calendar/CalendarEvent.kt
++++ b/libpebble3/src/commonMain/kotlin/io/rebble/libpebblecommon/calendar/CalendarEvent.kt
+@@ -39,6 +39,10 @@ internal data class CalendarEvent(
+     val status: Status,
+     val baseEventId: String,
+ ) {
++    val declinedByCurrentUser: Boolean
++        get() = attendees.find { it.isCurrentUser }?.attendanceStatus ==
++            EventAttendee.AttendanceStatus.Declined
++
+     enum class Availability {
+         Free,
+         Busy,
+diff --git a/libpebble3/src/commonMain/kotlin/io/rebble/libpebblecommon/calendar/PhoneCalendarSyncer.kt b/libpebble3/src/commonMain/kotlin/io/rebble/libpebblecommon/calendar/PhoneCalendarSyncer.kt
+index 52901b7e..4e81d793 100644
+--- a/libpebble3/src/commonMain/kotlin/io/rebble/libpebblecommon/calendar/PhoneCalendarSyncer.kt
++++ b/libpebble3/src/commonMain/kotlin/io/rebble/libpebblecommon/calendar/PhoneCalendarSyncer.kt
+@@ -153,11 +153,7 @@ internal class PhoneCalendarSyncer(
+                 return@flatMap emptyList()
+             }
+             val events = systemCalendar.getCalendarEvents(calendar, startDate, endDate)
+-                .filter { event ->
+-                    if (showDeclinedEvents) return@filter true
+-                    val currentUserAttendee = event.attendees.find { it.isCurrentUser }
+-                    currentUserAttendee?.attendanceStatus != EventAttendee.AttendanceStatus.Declined
+-                }
++                .filter { showDeclinedEvents || !it.declinedByCurrentUser }
+             val supportsRsvp = systemCalendar.supportsPinActions()
+             events.map { event ->
+                 EventAndPin(event, event.toTimelinePin(calendar, supportsRsvp, useCalendarColors, strings.value))
+diff --git a/libpebble3/src/commonMain/kotlin/io/rebble/libpebblecommon/plugin/CalendarPlugin.kt b/libpebble3/src/commonMain/kotlin/io/rebble/libpebblecommon/plugin/CalendarPlugin.kt
+index a4b75fb4..86ef7130 100644
+--- a/libpebble3/src/commonMain/kotlin/io/rebble/libpebblecommon/plugin/CalendarPlugin.kt
++++ b/libpebble3/src/commonMain/kotlin/io/rebble/libpebblecommon/plugin/CalendarPlugin.kt
+@@ -1,5 +1,6 @@
+ package io.rebble.libpebblecommon.plugin
+ 
++import io.rebble.libpebblecommon.WatchConfigFlow
+ import io.rebble.libpebblecommon.calendar.CalendarEvent
+ import io.rebble.libpebblecommon.calendar.SystemCalendar
+ import io.rebble.libpebblecommon.calendar.transformDescription
+@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.combine
+ import kotlinx.coroutines.flow.distinctUntilChanged
+ import kotlinx.coroutines.flow.emptyFlow
+ import kotlinx.coroutines.flow.flow
++import kotlinx.coroutines.flow.map
+ import kotlinx.coroutines.flow.merge
+ import kotlinx.coroutines.flow.sample
+ import kotlinx.datetime.TimeZone
+@@ -34,6 +36,7 @@ internal class CalendarPlugin(
+     private val systemCalendar: SystemCalendar,
+     private val calendarDao: CalendarDao,
+     private val timeProvider: TimeProvider,
++    private val watchConfig: WatchConfigFlow,
+ ) : NativePlugin {
+     override val pluginUuid: Uuid = BuiltInPlugins.CALENDAR
+     override val name: String = "Calendar"
+@@ -74,18 +77,29 @@ internal class CalendarPlugin(
+             ?: emptyFlow()
+         // Events fall out of the window with the passage of time alone, so a change signal isn't
+         // enough on its own to keep "the next event" true.
+-        return combine(calendarDao.getFlow(), merge(tick(REFRESH_INTERVAL), changes)) { cals, _ ->
+-            toEnvelope(load(cals, limit ?: MAX_EVENTS), withDescription)
++        val showDeclined = watchConfig.flow.map { it.watchConfig.calendarShowDeclinedEvents }
++            .distinctUntilChanged()
++        return combine(
++            calendarDao.getFlow(),
++            showDeclined,
++            merge(tick(REFRESH_INTERVAL), changes),
++        ) { cals, showDeclined, _ ->
++            toEnvelope(load(cals, showDeclined, limit ?: MAX_EVENTS), withDescription)
+         }.distinctUntilChanged()
+     }
+ 
+-    private suspend fun load(calendars: List<CalendarEntity>, limit: Int): List<EventInCalendar> {
++    private suspend fun load(
++        calendars: List<CalendarEntity>,
++        showDeclined: Boolean,
++        limit: Int,
++    ): List<EventInCalendar> {
+         if (!systemCalendar.hasPermission()) return emptyList()
+         val now = timeProvider.now()
+         return calendars
+             .filter { it.enabled }
+             .flatMap { calendar ->
+                 systemCalendar.getCalendarEvents(calendar, now, now + WINDOW)
++                    .filter { showDeclined || !it.declinedByCurrentUser }
+                     .map { EventInCalendar(it, calendar.name) }
+             }
+             .upcoming(now, limit)
+-- 
+2.56.1
+
